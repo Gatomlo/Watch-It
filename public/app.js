@@ -1521,6 +1521,14 @@
     var wasOn = false; try { wasOn = localStorage.getItem(PUSH_FLAG) === '1'; } catch (e) {}
     navigator.serviceWorker.ready.then(function (reg) {
       return reg.pushManager.getSubscription().then(function (sub) {
+        // Clés du serveur changées (base restaurée) : l'ancien abonnement ne servirait plus, on repart d'un neuf.
+        if (!sub) return null;
+        return api('/api/push/key').then(function (k) {
+          var want = b64ToBytes(k.publicKey), have = sub.options && sub.options.applicationServerKey;
+          if (have && (have.byteLength !== want.length || new Uint8Array(have).some(function (b, i) { return b !== want[i]; }))) { wasOn = true; return sub.unsubscribe().then(function () { return null; }); }
+          return sub;
+        }).catch(function () { return sub; });
+      }).then(function (sub) {
         if (sub) {
           return api('/api/push/status', { method: 'POST', body: { endpoint: sub.endpoint } }).then(function (r) {
             try { localStorage.setItem(PUSH_FLAG, '1'); } catch (e) {}
